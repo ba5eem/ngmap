@@ -1,55 +1,51 @@
-# ngmap setup guide (Aloha!)
+# ngmap
 
-```
-cat /etc/os-release
-PRETTY_NAME="Debian GNU/Linux 9 (stretch)"
-NAME="Debian GNU/Linux"
-VERSION_ID="9"
-```
+Self-hosted offline map viewer powered by [Leaflet](https://leafletjs.com/) and [TileServer GL](https://github.com/maptiler/tileserver-gl), configured with Hawaii map tiles (`tiles/hi.mbtiles`) and live JSON coordinate polling for marker plotting.
 
-## setup docker
+## Overview
 
-```
-$ sudo apt update
-$ sudo apt install apt-transport-https ca-certificates curl gnupg2 software-properties-common
-$ curl -fsSL https://download.docker.com/linux/debian/gpg | sudo apt-key add -
-$ sudo add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/debian $(lsb_release -cs) stable"
-$ sudo apt update
-$ apt-cache policy docker-ce
-$ sudo apt install docker-ce
-$ sudo systemctl status docker
-$ sudo systemctl enable docker
-```
+- **`html/`** — Leaflet web frontend (`index.html`, `arl.js`) that renders tiles from TileServer GL and polls coordinate feeds (`coords.json`, `test_coords.json`) every 2 seconds to update map markers.
+- **`tiles/`** — Local `.mbtiles` dataset (`hi.mbtiles`) and Docker launch script (`start_server.sh`).
 
-# if this method above causes problems with docker install, reference this url: https://www.raspberrypi.org/blog/docker-comes-to-raspberry-pi/
+## Prerequisites
 
+- Docker (originally tested on Debian 9 / Raspberry Pi OS; works on any modern Linux host with Docker)
+- A web server such as Apache2 (or any static file server) to host `html/`
 
-## setup tileserver
-```
-$ git clone https://github.com/ba5eem/ngmap.git
-$ cd ngmap
-$ hostname -I | awk '{print $1}'
-# outputs your ip address, for example: 123.456.0.50
-$ sed -i -e 's/localhost/123.456.0.50/g' html/index.html
-# move all the files into the folder your apache conf file is referencing
-$ mv html/* /var/www/example.com/html/
+## Setup
+
+### 1. Start the Tile Server
+
+```bash
+git clone https://github.com/ba5eem/ngmap.git
+cd ngmap/tiles
+bash start_server.sh
 ```
 
-## setup apache
+This runs `maptiler/tileserver-gl` on port `8080`, serving tiles from `tiles/hi.mbtiles`.
+
+### 2. Configure & Serve the Frontend
+
+If serving over a LAN rather than `localhost`, replace `localhost` in `html/index.html` with your host IP:
+
+```bash
+HOST_IP=$(hostname -I | awk '{print $1}')
+sed -i -e "s/localhost/${HOST_IP}/g" html/index.html
 ```
-sudo apt install apache2
+
+Serve the `html/` directory with Apache2 (or `npx serve html`):
+
+```bash
+sudo apt update && sudo apt install -y apache2
 sudo ufw allow 'WWW'
-sudo systemctl status apache2
-sudo systemctl enable apache2
+sudo cp -r html/* /var/www/html/
+sudo systemctl enable --now apache2
 ```
 
-### start tileserver
-```
-$ cd ~/ngmap/tiles
-$ bash start_server.sh
-```
+### 3. Open the Map
 
+Visit `http://<your-ip>/` in your browser to view the map and toggle between `coords` and `test_coords`.
 
-### Visit your IP address
+## Notes
 
-
+- **Docker on Debian / Raspberry Pi:** See the official [Docker Engine installation docs](https://docs.docker.com/engine/install/debian/) for current package setup.
